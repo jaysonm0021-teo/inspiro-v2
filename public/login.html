@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Inspiro Relia Inc. - Login</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+  <style>
+    body { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #f0e6df; }
+    .container { display: flex; width: 900px; min-height: 520px; }
+    .left { flex: 1; display: flex; align-items: center; justify-content: center; }
+    .logo-circle {
+      width: 230px; height: 230px; border-radius: 50%;
+      border: 3px solid transparent;
+      background: linear-gradient(#f0e6df,#f0e6df) padding-box,
+                  linear-gradient(135deg,#c0534a,#9b4dca) border-box;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .logo-text { font-size: 2.2rem; font-weight: 700; color: #2c2c2c; letter-spacing: -1px; }
+    .logo-text span { color: #9b4dca; }
+    .right { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2.5rem; }
+    .brand { text-align: center; margin-bottom: 1.2rem; }
+    .brand-name { font-size: 1.1rem; font-weight: 600; color: #2c2c2c; margin-bottom: 8px; }
+    .badge { display: inline-block; border: 2px solid #9b4dca; border-radius: 999px; padding: 3px 20px; font-size: 0.85rem; color: #2c2c2c; font-weight: 500; }
+    .divider { width: 100%; max-width: 380px; height: 3px; background: #7b3a8f; margin-bottom: 1.5rem; border-radius: 2px; }
+    .form-card { width: 100%; max-width: 380px; }
+    .form-title { font-size: 1.4rem; font-weight: 600; color: #2c2c2c; margin-bottom: 1.2rem; }
+    .remember { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #444; margin-bottom: 1rem; cursor: pointer; }
+    input[type="checkbox"] { width: 15px; height: 15px; accent-color: #9b4dca; }
+    .forgot { display: block; text-align: center; margin-top: 8px; font-size: 0.82rem; color: #9b4dca; text-decoration: underline; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="left">
+      <div class="logo-circle">
+        <div class="logo-text">inspi<span>r</span>o</div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="brand">
+        <p class="brand-name">Inspiro Relia Inc.</p>
+        <span class="badge">infocom</span>
+      </div>
+      <div class="divider"></div>
+      <div class="form-card">
+        <p class="form-title">Login</p>
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="username" placeholder="Enter username"/>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="password" placeholder="Enter password"/>
+        </div>
+        <label class="remember">
+          <input type="checkbox" id="rememberMe"/> Remember Me
+        </label>
+        <div id="msg" class="msg"></div>
+        <button class="btn btn-purple btn-lg" onclick="handleLogin()">Login</button>
+        <a class="forgot" href="#">Forgot Password?</a>
+      </div>
+    </div>
+  </div>
+  <script>
+    async function handleLogin() {
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      if (!username || !password) { showMsg('Please fill in all fields.','error'); return; }
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({username, password})
+      });
+      const data = await res.json();
+      if (data.success) {
+        showMsg('Login successful!','success');
+        setTimeout(() => window.location = '/select-role', 800);
+      } else {
+        showMsg(data.message,'error');
+      }
+    }
+    function showMsg(t,type) {
+      const m = document.getElementById('msg');
+      m.textContent = t; m.className = 'msg ' + type;
+    }
+    document.addEventListener('keydown', e => { if(e.key==='Enter') handleLogin(); });
+  </script>
+</body>
+</html>

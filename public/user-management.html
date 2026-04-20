@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Inspiro - User Management</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+  <style>
+    .page { padding: 1.5rem 2rem; }
+    .page-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem; }
+    .page-title { font-size:1rem; font-weight:700; }
+    .modal-overlay {
+      display:none; position:fixed; top:0; left:0; width:100%; height:100%;
+      background:rgba(0,0,0,0.5); z-index:100; justify-content:center; align-items:center;
+    }
+    .modal-overlay.open { display:flex; }
+    .modal {
+      background:white; border-radius:10px; padding:2rem;
+      width:450px; max-width:95vw; box-shadow:0 8px 32px rgba(0,0,0,0.2);
+    }
+    .modal h3 { font-size:1.1rem; margin-bottom:1.2rem; color:var(--purple-dark); }
+    .modal-actions { display:flex; gap:10px; margin-top:1rem; justify-content:flex-end; }
+    .status-pill-active { display:inline-block; padding:3px 10px; border-radius:99px; font-size:0.75rem; font-weight:600; background:#e8f5e9; color:#2e7d32; }
+    .status-pill-disabled { display:inline-block; padding:3px 10px; border-radius:99px; font-size:0.75rem; font-weight:600; background:#ffebee; color:#c62828; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <span class="logo">inspi<span>r</span>o</span>
+    <a href="/dashboard" class="home-icon">🏠</a>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/inventory">Assets</a>
+    <a href="/user-management" class="active">Users</a>
+    <span class="spacer"></span>
+    <span class="welcome" id="welcomeMsg"></span>
+    <a href="/api/logout" class="logout">Logout</a>
+  </nav>
+  <div class="page">
+    <div class="page-header">
+      <p class="page-title">User Management</p>
+      <button class="btn btn-purple" onclick="openCreateModal()">+ Add User</button>
+    </div>
+    <div id="msg" class="msg"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- CREATE MODAL -->
+  <div class="modal-overlay" id="createModal">
+    <div class="modal">
+      <h3>Add New User</h3>
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="newName" placeholder="e.g. Reham Anwar"/>
+      </div>
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="newUsername" placeholder="e.g. reham.anwar"/>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="newPassword" placeholder="Set password"/>
+      </div>
+      <div class="form-group">
+        <label>Role</label>
+        <select id="newRole">
+          <option value="Technical Support">Technical Support</option>
+          <option value="Administrator">Administrator</option>
+        </select>
+      </div>
+      <div id="createMsg" class="msg"></div>
+      <div class="modal-actions">
+        <button class="btn btn-gray" onclick="closeModal('createModal')">Cancel</button>
+        <button class="btn btn-purple" onclick="createUser()">Create User</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT MODAL -->
+  <div class="modal-overlay" id="editModal">
+    <div class="modal">
+      <h3>Edit User</h3>
+      <input type="hidden" id="editId"/>
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="editName"/>
+      </div>
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="editUsername"/>
+      </div>
+      <div class="form-group">
+        <label>New Password <span style="color:#aaa;font-size:0.78rem;">(leave blank to keep current)</span></label>
+        <input type="password" id="editPassword" placeholder="Leave blank to keep current"/>
+      </div>
+      <div class="form-group">
+        <label>Role</label>
+        <select id="editRole">
+          <option value="Technical Support">Technical Support</option>
+          <option value="Administrator">Administrator</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="editStatus">
+          <option value="Active">Active</option>
+          <option value="Disabled">Disabled</option>
+        </select>
+      </div>
+      <div id="editMsg" class="msg"></div>
+      <div class="modal-actions">
+        <button class="btn btn-red btn-sm" onclick="deleteUser()">Delete</button>
+        <button class="btn btn-gray" onclick="closeModal('editModal')">Cancel</button>
+        <button class="btn btn-purple" onclick="saveUser()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function init() {
+      const me = await fetch('/api/me').then(r=>r.json());
+      if (me.role !== 'Administrator') { window.location='/dashboard'; return; }
+      document.getElementById('welcomeMsg').textContent = 'Welcome, ' + (me.name||me.username);
+      loadUsers();
+    }
+
+    async function loadUsers() {
+      const users = await fetch('/api/users').then(r=>r.json());
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = users.map(u => `
+        <tr>
+          <td><strong>${u.name}</strong></td>
+          <td>${u.username}</td>
+          <td>${u.role}</td>
+          <td><span class="status-pill-${u.status==='Active'?'active':'disabled'}">${u.status}</span></td>
+          <td style="font-size:0.78rem;color:#888;">${u.createdAt||''}</td>
+          <td>
+            <button class="btn btn-purple btn-sm" onclick='openEditModal(${JSON.stringify(u)})'>Edit</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function openCreateModal() {
+      document.getElementById('newName').value='';
+      document.getElementById('newUsername').value='';
+      document.getElementById('newPassword').value='';
+      document.getElementById('createMsg').className='msg';
+      document.getElementById('createModal').classList.add('open');
+    }
+
+    function openEditModal(u) {
+      document.getElementById('editId').value = u.id;
+      document.getElementById('editName').value = u.name;
+      document.getElementById('editUsername').value = u.username;
+      document.getElementById('editPassword').value = '';
+      document.getElementById('editRole').value = u.role;
+      document.getElementById('editStatus').value = u.status;
+      document.getElementById('editMsg').className='msg';
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    async function createUser() {
+      const body = {
+        name: document.getElementById('newName').value.trim(),
+        username: document.getElementById('newUsername').value.trim(),
+        password: document.getElementById('newPassword').value.trim(),
+        role: document.getElementById('newRole').value
+      };
+      const res = await fetch('/api/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const data = await res.json();
+      const m = document.getElementById('createMsg');
+      if(data.success){
+        m.textContent='User created!'; m.className='msg success';
+        setTimeout(()=>{ closeModal('createModal'); loadUsers(); },1000);
+      } else { m.textContent=data.message; m.className='msg error'; }
+    }
+
+    async function saveUser() {
+      const id = document.getElementById('editId').value;
+      const body = {
+        name: document.getElementById('editName').value.trim(),
+        username: document.getElementById('editUsername').value.trim(),
+        password: document.getElementById('editPassword').value.trim(),
+        role: document.getElementById('editRole').value,
+        status: document.getElementById('editStatus').value
+      };
+      const res = await fetch('/api/users/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const data = await res.json();
+      const m = document.getElementById('editMsg');
+      if(data.success){
+        m.textContent='Saved!'; m.className='msg success';
+        setTimeout(()=>{ closeModal('editModal'); loadUsers(); },1000);
+      } else { m.textContent=data.message; m.className='msg error'; }
+    }
+
+    async function deleteUser() {
+      const id = document.getElementById('editId').value;
+      if(!confirm('Delete this user? This cannot be undone.')) return;
+      const res = await fetch('/api/users/'+id,{method:'DELETE'});
+      const data = await res.json();
+      if(data.success){ closeModal('editModal'); loadUsers(); }
+      else { const m=document.getElementById('editMsg'); m.textContent=data.message; m.className='msg error'; }
+    }
+
+    // Close modal on overlay click
+    document.querySelectorAll('.modal-overlay').forEach(el=>{
+      el.addEventListener('click',e=>{ if(e.target===el) el.classList.remove('open'); });
+    });
+
+    init();
+  </script>
+</body>
+</html>

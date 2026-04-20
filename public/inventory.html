@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Inspiro - Inventory</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+  <style>
+    .page{padding:1.5rem 2rem;}
+    .top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:10px;}
+    .stats-strip{display:flex;gap:10px;margin-bottom:1rem;flex-wrap:wrap;}
+    .page-label{font-size:1rem;font-weight:700;margin-bottom:0.5rem;}
+    .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem;align-items:center;}
+    .filters select{padding:5px 8px;border:1px solid #ddd;border-radius:4px;font-size:0.8rem;outline:none;}
+    .filters label{font-size:0.78rem;color:var(--text-light);}
+    .action-btns{display:flex;gap:8px;}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <span class="logo">inspi<span>r</span>o</span>
+    <a href="/dashboard" class="home-icon">🏠</a>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/inventory" class="active">Assets</a>
+    <a href="/user-management" id="navUsers" style="display:none;">Users</a>
+    <span class="spacer"></span>
+    <span class="welcome" id="welcomeMsg"></span>
+    <a href="/api/logout" class="logout">Logout</a>
+  </nav>
+  <div class="page">
+    <div class="top-bar">
+      <div class="action-btns" id="adminBtns" style="display:none;">
+        <a href="/create-item" class="btn btn-purple btn-sm">+ New</a>
+        <a href="/api/export" class="btn btn-green btn-sm">⬇ Export</a>
+      </div>
+      <div class="action-btns" id="techBtns" style="display:none;">
+        <a href="/api/export" class="btn btn-green btn-sm">⬇ Export</a>
+      </div>
+      <div class="search-bar">
+        <span>🔍</span>
+        <input type="text" id="searchInput" placeholder="Search..." oninput="filterTable()"/>
+      </div>
+    </div>
+    <div class="stats-strip" id="statsStrip"></div>
+    <p class="page-label" id="pageLabel">INVENTORY</p>
+    <div class="filters">
+      <label>Status:</label>
+      <select id="filterStatus" onchange="filterTable()">
+        <option value="">All</option>
+        <option>Active</option>
+        <option>For Disposal</option>
+        <option>Replacement</option>
+        <option>Available</option>
+      </select>
+      <label>Type:</label>
+      <select id="filterType" onchange="filterTable()">
+        <option value="">All</option>
+        <option>Desktop</option>
+        <option>Laptop</option>
+        <option>Printer</option>
+        <option>Monitor</option>
+        <option>Others</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Inventory Date</th>
+            <th>Asset Tag</th>
+            <th>Serial Number</th>
+            <th>Brand/Model</th>
+            <th>Type</th>
+            <th>Year/Model</th>
+            <th>Location</th>
+            <th>Status</th>
+            <th id="actionHeader">Action</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <script>
+    let allItems=[], isAdmin=false;
+
+    function statusPill(s){
+      const map={'Active':'green','In Use':'green','For Disposal':'red','Replacement':'blue','Available':'gray'};
+      return '<span class="pill pill-'+(map[s]||'gray')+'">'+s+'</span>';
+    }
+
+    function renderTable(items){
+      const tbody=document.getElementById('tableBody');
+      if(!items.length){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:2rem;color:#aaa;">No items found.</td></tr>';return;}
+      tbody.innerHTML=items.map(i=>`
+        <tr>
+          <td>${i.inventoryDate||''}</td>
+          <td><strong>${i.assetTag||''}</strong></td>
+          <td>${i.serialNumber||''}</td>
+          <td>${i.brand||''}</td>
+          <td>${i.type||''}</td>
+          <td>${i.yearModel||''}</td>
+          <td>${i.area||''}</td>
+          <td>${statusPill(i.status)}</td>
+          <td>${isAdmin?'<a href="/edit-item/'+i.id+'" class="btn btn-purple btn-sm">Edit</a>':'<span style="color:#aaa;font-size:0.78rem;">View only</span>'}</td>
+        </tr>`).join('');
+    }
+
+    function filterTable(){
+      const search=document.getElementById('searchInput').value.toLowerCase();
+      const status=document.getElementById('filterStatus').value;
+      const type=document.getElementById('filterType').value;
+      renderTable(allItems.filter(i=>{
+        return (!search||JSON.stringify(i).toLowerCase().includes(search))&&
+               (!status||i.status===status)&&(!type||i.type===type);
+      }));
+    }
+
+    async function init(){
+      const me=await fetch('/api/me').then(r=>r.json());
+      document.getElementById('welcomeMsg').textContent='Welcome, '+(me.name||me.username);
+      isAdmin=me.role==='Administrator';
+      if(isAdmin){document.getElementById('adminBtns').style.display='flex';document.getElementById('navUsers').style.display='';}
+      else document.getElementById('techBtns').style.display='flex';
+
+      const urlArea=new URLSearchParams(window.location.search).get('area');
+      let items;
+      if(urlArea){
+        items=await fetch('/api/areas/'+encodeURIComponent(urlArea)+'/items').then(r=>r.json());
+        document.getElementById('pageLabel').textContent=urlArea.toUpperCase();
+      } else {
+        items=await fetch('/api/inventory').then(r=>r.json());
+      }
+      allItems=items;
+      const inUse=items.filter(i=>i.status==='Active'||i.status==='In Use').length;
+      const disposal=items.filter(i=>i.status==='For Disposal').length;
+      const replacement=items.filter(i=>i.status==='Replacement').length;
+      document.getElementById('statsStrip').innerHTML=
+        '<div class="stat-badge blue">REPLACEMENT<div class="num">'+replacement+'</div></div>'+
+        '<div class="stat-badge red">DISPOSAL<div class="num">'+disposal+'</div></div>'+
+        '<div class="stat-badge green">ACTIVE<div class="num">'+inUse+'</div></div>';
+      renderTable(items);
+    }
+    init();
+  </script>
+</body>
+</html>

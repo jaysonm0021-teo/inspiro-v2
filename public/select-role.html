@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Inspiro - Select Role</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+  <style>
+    body{display:flex;justify-content:center;align-items:center;min-height:100vh;background:#f0e6df;}
+    .container{display:flex;width:900px;min-height:520px;}
+    .left{flex:1;display:flex;align-items:center;justify-content:center;}
+    .logo-circle{width:230px;height:230px;border-radius:50%;border:3px solid transparent;background:linear-gradient(#f0e6df,#f0e6df) padding-box,linear-gradient(135deg,#c0534a,#9b4dca) border-box;display:flex;align-items:center;justify-content:center;}
+    .logo-text{font-size:2.2rem;font-weight:700;color:#2c2c2c;letter-spacing:-1px;}
+    .logo-text span{color:#9b4dca;}
+    .right{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2.5rem;}
+    .brand{text-align:center;margin-bottom:1.2rem;}
+    .brand-name{font-size:1.1rem;font-weight:600;color:#2c2c2c;margin-bottom:8px;}
+    .badge{display:inline-block;border:2px solid #9b4dca;border-radius:999px;padding:3px 20px;font-size:0.85rem;color:#2c2c2c;font-weight:500;}
+    .divider{width:100%;max-width:380px;height:3px;background:#7b3a8f;margin-bottom:2rem;border-radius:2px;}
+    .role-buttons{display:flex;flex-direction:column;gap:12px;width:100%;max-width:320px;}
+    .role-btn{padding:14px;background:var(--purple);color:white;border:none;border-radius:5px;font-size:1rem;font-weight:600;cursor:pointer;transition:opacity 0.2s;}
+    .role-btn:hover{opacity:0.85;}
+    .role-btn:disabled{opacity:0.3;cursor:not-allowed;}
+    .back-btn{margin-top:1.5rem;padding:8px 24px;background:#9b4dca;color:white;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer;}
+    .user-info{font-size:0.85rem;color:#666;margin-bottom:1rem;text-align:center;}
+    .user-info strong{color:var(--purple);}
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="left"><div class="logo-circle"><div class="logo-text">inspi<span>r</span>o</div></div></div>
+  <div class="right">
+    <div class="brand"><p class="brand-name">Inspiro Relia Inc.</p><span class="badge">infocom</span></div>
+    <div class="divider"></div>
+    <p class="user-info" id="userInfo"></p>
+    <div id="msg" class="msg"></div>
+    <div class="role-buttons">
+      <button class="role-btn" id="btnTech" onclick="selectRole('Technical Support')">Technical Support</button>
+      <button class="role-btn" id="btnAdmin" onclick="selectRole('Administrator')">Administrator</button>
+    </div>
+    <button class="back-btn" onclick="window.location='/api/logout'">Back / Logout</button>
+  </div>
+</div>
+<script>
+async function init(){
+  const me=await fetch('/api/me').then(r=>r.json());
+  document.getElementById('userInfo').innerHTML='Logged in as <strong>'+(me.name||me.username)+'</strong> &mdash; Role: <strong>'+me.role+'</strong>';
+  if(me.role!=='Technical Support') document.getElementById('btnTech').disabled=true;
+  if(me.role!=='Administrator') document.getElementById('btnAdmin').disabled=true;
+}
+async function selectRole(role){
+  const res=await fetch('/api/select-role',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role})});
+  const data=await res.json();
+  if(data.success){window.location='/dashboard';}
+  else{const m=document.getElementById('msg');m.textContent=data.message;m.className='msg error';}
+}
+init();
+</script>
+</body>
+</html>

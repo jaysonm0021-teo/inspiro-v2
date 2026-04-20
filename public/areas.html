@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Inspiro - Areas</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+  <style>
+    .page{padding:1.5rem 2rem;}
+    .building-header{display:flex;align-items:center;justify-content:space-between;margin:1.5rem 0 0.75rem;}
+    .building-title{font-size:1.1rem;font-weight:700;color:var(--text);border-bottom:2px solid var(--purple);padding-bottom:4px;display:inline-block;}
+    .areas-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:1rem;}
+    .area-card{background:white;border-radius:8px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,0.08);cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;}
+    .area-card:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,0.13);}
+    .area-card .area-header{background:var(--purple-dark);color:white;padding:8px 12px;font-size:0.82rem;font-weight:600;}
+    .area-card .area-body{padding:12px;}
+    .area-card .monitor{text-align:center;font-size:1.8rem;margin-bottom:8px;}
+    .area-card .counts{display:flex;justify-content:space-between;font-size:0.78rem;}
+    .area-card .count-item{text-align:center;}
+    .area-card .count-item .val{font-size:1.1rem;font-weight:700;color:var(--text);}
+    .area-card .count-item .lbl{color:var(--text-light);font-size:0.7rem;}
+    .add-area-btn{display:none;padding:6px 14px;background:var(--purple);color:white;border:none;border-radius:5px;font-size:0.8rem;font-weight:600;cursor:pointer;}
+    .add-area-btn:hover{opacity:0.85;}
+    /* Modal */
+    .modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:100;justify-content:center;align-items:center;}
+    .modal-overlay.open{display:flex;}
+    .modal{background:white;border-radius:10px;padding:2rem;width:400px;max-width:95vw;}
+    .modal h3{font-size:1.1rem;margin-bottom:1.2rem;color:var(--purple-dark);}
+    .modal-actions{display:flex;gap:10px;margin-top:1rem;justify-content:flex-end;}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <span class="logo">inspi<span>r</span>o</span>
+    <a href="/dashboard" class="home-icon">🏠</a>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/inventory" class="active">Assets</a>
+    <a href="/user-management" id="navUsers" style="display:none;">Users</a>
+    <span class="spacer"></span>
+    <span class="welcome" id="welcomeMsg"></span>
+    <a href="/api/logout" class="logout">Logout</a>
+  </nav>
+  <div class="page" id="areasPage"></div>
+
+  <!-- Add Area Modal -->
+  <div class="modal-overlay" id="addAreaModal">
+    <div class="modal">
+      <h3>Add New Area</h3>
+      <div class="form-group">
+        <label>Building</label>
+        <select id="newBuilding">
+          <option value="Alpha Building">Alpha Building</option>
+          <option value="Beta Building">Beta Building</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Area / Campaign Name</label>
+        <input type="text" id="newAreaName" placeholder="e.g. New Campaign"/>
+      </div>
+      <div id="addAreaMsg" class="msg"></div>
+      <div class="modal-actions">
+        <button class="btn btn-gray" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-purple" onclick="saveArea()">Add Area</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let isAdmin = false;
+
+    async function init(){
+      const me = await fetch('/api/me').then(r=>r.json());
+      document.getElementById('welcomeMsg').textContent='Welcome, '+(me.name||me.username);
+      isAdmin = me.role==='Administrator';
+      if(isAdmin) document.getElementById('navUsers').style.display='';
+      loadAreas();
+    }
+
+    async function loadAreas(){
+      const areas = await fetch('/api/areas').then(r=>r.json());
+      const page = document.getElementById('areasPage');
+      page.innerHTML='';
+
+      for(const [building, areaList] of Object.entries(areas)){
+        const header = document.createElement('div');
+        header.className='building-header';
+        header.innerHTML=`
+          <span class="building-title">${building}</span>
+          ${isAdmin?`<button class="add-area-btn" style="display:inline-block;" onclick="openModal('${building}')">+ Add Area</button>`:''}
+        `;
+        page.appendChild(header);
+
+        const grid = document.createElement('div');
+        grid.className='areas-grid';
+        areaList.forEach(area=>{
+          const card=document.createElement('div');
+          card.className='area-card';
+          card.innerHTML=`
+            <div class="area-header">${area.name}</div>
+            <div class="area-body">
+              <div class="monitor">🖥️</div>
+              <div class="counts">
+                <div class="count-item"><div class="val">${area.inUse}</div><div class="lbl">In Use</div></div>
+                <div class="count-item"><div class="val">${area.available}</div><div class="lbl">Available</div></div>
+              </div>
+            </div>`;
+          card.onclick=()=>window.location='/inventory?area='+encodeURIComponent(area.name);
+          grid.appendChild(card);
+        });
+        page.appendChild(grid);
+      }
+    }
+
+    function openModal(building){
+      document.getElementById('newBuilding').value=building;
+      document.getElementById('newAreaName').value='';
+      document.getElementById('addAreaMsg').className='msg';
+      document.getElementById('addAreaModal').classList.add('open');
+    }
+
+    function closeModal(){
+      document.getElementById('addAreaModal').classList.remove('open');
+    }
+
+    async function saveArea(){
+      const building=document.getElementById('newBuilding').value;
+      const name=document.getElementById('newAreaName').value.trim();
+      const m=document.getElementById('addAreaMsg');
+      if(!name){m.textContent='Please enter area name.';m.className='msg error';return;}
+      const res=await fetch('/api/areas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({building,name})});
+      const data=await res.json();
+      if(data.success){
+        m.textContent='Area added!';m.className='msg success';
+        setTimeout(()=>{closeModal();loadAreas();},1000);
+      } else {m.textContent=data.message;m.className='msg error';}
+    }
+
+    document.getElementById('addAreaModal').addEventListener('click',e=>{
+      if(e.target===document.getElementById('addAreaModal')) closeModal();
+    });
+
+    init();
+  </script>
+</body>
+</html>

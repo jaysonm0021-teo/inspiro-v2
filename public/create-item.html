@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Inspiro - Create Item</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+  <style>
+    .page { padding: 1.5rem 2rem; }
+    .form-container { display: flex; gap: 2rem; max-width: 1000px; }
+    .form-left, .form-right { flex: 1; }
+    .section-title { font-size: 1rem; font-weight: 700; margin-bottom: 1rem; padding: 6px 0; border-bottom: 2px solid var(--purple); }
+    .barcode-field { background: #f9f9f9; border: 1px solid #ddd; border-radius: 5px; padding: 8px 12px; margin-top: 4px; font-size: 0.75rem; color: #aaa; font-style: italic; }
+    .form-actions { display: flex; gap: 10px; margin-top: 1.5rem; justify-content: center; }
+    .qr-placeholder { width: 80px; height: 80px; background: #f0f0f0; border: 1px solid #ddd; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: #aaa; text-align: center; float: right; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <span class="logo">inspi<span>r</span>o</span>
+    <a href="/dashboard" class="home-icon">🏠</a>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/inventory" class="active">Assets</a>
+    <span class="spacer"></span>
+    <a href="/api/logout" class="logout">Logout</a>
+  </nav>
+  <div class="page">
+    <div class="section-title">CREATE ITEM</div>
+    <div id="msg" class="msg"></div>
+    <div class="form-container">
+      <div class="form-left">
+        <div class="form-group">
+          <label>Asset Tag</label>
+          <input type="text" id="assetTag" placeholder="Scan or type asset tag"/>
+          <div class="barcode-field">||||||||||||||||||||||||| barcode</div>
+        </div>
+        <div class="form-group">
+          <label>Serial Number</label>
+          <input type="text" id="serialNumber" placeholder="Scan or type serial number"/>
+          <div class="barcode-field">||||||||||||||||||||||||| barcode</div>
+        </div>
+        <div class="form-group">
+          <label>Brand/Model</label>
+          <input type="text" id="brand" placeholder="e.g. Dell Optiplex 7010 SFF"/>
+        </div>
+        <div class="form-group">
+          <label>Hostname</label>
+          <input type="text" id="hostname" placeholder="e.g. CYB-GS-24A-1"/>
+        </div>
+        <div class="form-group">
+          <label>Type</label>
+          <select id="type">
+            <option>Desktop</option>
+            <option>Laptop</option>
+            <option>Printer</option>
+            <option>Monitor</option>
+            <option>Others</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Year/Model</label>
+          <input type="text" id="yearModel" placeholder="e.g. 2023"/>
+        </div>
+      </div>
+      <div class="form-right">
+        <div class="form-group">
+          <label>Area</label>
+          <select id="area"></select>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="date"/>
+        </div>
+        <div class="form-group">
+          <label>Cluster</label>
+          <input type="text" id="cluster" placeholder="e.g. 24A"/>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="status">
+            <option value="Active">Active / In Use</option>
+            <option value="Available">Available</option>
+            <option value="For Disposal">For Disposal</option>
+            <option value="Replacement">Replacement</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Log</label>
+          <textarea id="log" placeholder="Notes or log entries..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-purple" onclick="saveItem()">Save Item</button>
+      <button class="btn btn-gray" onclick="window.location='/inventory'">Cancel</button>
+    </div>
+  </div>
+  <script>
+    const AREAS = [
+      'BDO','BDO Insure','BDO Life','Pacsan','BDO Core','Flight Center','Viagogo',
+      'Training Room 1','Training Room 2',"Manila Doctor's Hospital",'Ignite',
+      'Grab Support','Grab COE','Shark Ninja','Hallmark','ANA','AUB','Training Room 1 (Beta)'
+    ];
+
+    window.onload = () => {
+      const sel = document.getElementById('area');
+      AREAS.forEach(a => { const o = document.createElement('option'); o.value = a; o.textContent = a; sel.appendChild(o); });
+      document.getElementById('date').value = new Date().toISOString().split('T')[0];
+    };
+
+    async function saveItem() {
+      const body = {
+        assetTag: document.getElementById('assetTag').value.trim(),
+        serialNumber: document.getElementById('serialNumber').value.trim(),
+        brand: document.getElementById('brand').value.trim(),
+        hostname: document.getElementById('hostname').value.trim(),
+        type: document.getElementById('type').value,
+        yearModel: document.getElementById('yearModel').value.trim(),
+        area: document.getElementById('area').value,
+        inventoryDate: document.getElementById('date').value,
+        cluster: document.getElementById('cluster').value.trim(),
+        status: document.getElementById('status').value,
+        log: document.getElementById('log').value.trim()
+      };
+      if(!body.assetTag) { showMsg('Asset Tag is required.','error'); return; }
+      const res = await fetch('/api/inventory', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if(data.success) {
+        showMsg('Item saved successfully!','success');
+        setTimeout(() => window.location='/inventory', 1200);
+      } else {
+        showMsg('Error saving item.','error');
+      }
+    }
+
+    function showMsg(t,type) {
+      const m = document.getElementById('msg');
+      m.textContent = t; m.className = 'msg ' + type;
+    }
+  </script>
+</body>
+</html>

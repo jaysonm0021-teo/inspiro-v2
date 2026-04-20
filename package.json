@@ -1,0 +1,17 @@
+{
+  "name": "inspiro-asset-management",
+  "version": "1.0.0",
+  "description": "Inspiro Relia Inc. Asset Management System",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "express-session": "^1.17.3",
+    "bcryptjs": "^2.4.3",
+    "xlsx": "^0.18.5",
+    "pg": "^8.11.3",
+    "connect-pg-simple": "^9.0.1"
+  }
+}
